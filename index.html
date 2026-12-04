@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>今天吃什么？—— 干饭决策助手</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<!-- 资料库/应用托管要求每个资源请求都带 sharecode，否则返回 403；本地打开时自动降级为无参数 -->
+<script>
+(function(){
+  var m=location.search.match(/[?&]sharecode=([^&]+)/);
+  var q=m?('?sharecode='+encodeURIComponent(decodeURIComponent(m[1]))):'';
+  document.write('<link rel="stylesheet" href="style.css'+q+'">');
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="account-bar" id="accountBar">
+    <div class="account-brand">🍚 干饭助手 · 你的专属口味云同步</div>
+    <div class="account-actions" id="accountActions">
+      <span class="sync-badge" id="syncBadge" title="本地模式：数据仅保存在此浏览器">💾 本地模式</span>
+      <button class="btn small" id="openAuthBtn" type="button">🔑 登录 / 注册</button>
+    </div>
+  </div>
+
+  <header>
+    <h1>🍚 今天吃什么<span class="dot">？</span></h1>
+    <div class="sub">选择困难症的干饭救星 · <b>筛一筛 · 排一排 · 转一转</b>，命运自会安排</div>
+  </header>
+
+  <div class="layout">
+    <!-- ============ 左侧：控制面板 ============ -->
+    <div class="panel">
+      <h2>🎛️ 许愿池 <span class="badge">第一步</span></h2>
+
+      <div class="group"><div class="label">菜系</div><div class="chips" id="cuisine"></div></div>
+      <div class="group"><div class="label">口味</div><div class="chips" id="taste"></div></div>
+      <div class="group"><div class="label">烹饪时间</div><div class="chips" id="time"></div></div>
+      <div class="group"><div class="label">难度</div><div class="chips" id="difficulty"></div></div>
+      <div class="group"><div class="label">适用人群</div><div class="chips" id="people"></div></div>
+      <div class="group"><div class="label">用餐场景</div><div class="chips" id="meal"></div></div>
+      <div class="group"><div class="label">❤️ 收藏筛选</div><div class="chips" id="fav"></div></div>
+
+      <details class="advanced">
+        <summary>进阶筛选：预算 / 热量 / 宿舍</summary>
+        <div class="adv-body">
+          <div class="group"><div class="label">预算（估算）</div><div class="chips" id="budget"></div></div>
+          <div class="group"><div class="label">热量（估算）</div><div class="chips" id="cal"></div></div>
+          <div class="group">
+            <div class="label">厨房条件</div>
+            <button aria-pressed="false" class="chip" id="dormBtn" type="button">🏠 仅看宿舍可做</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="excl-box">
+        <h2 style="font-size:13px; margin-bottom:10px">🚫 排除食材 <span class="badge">不吃就划掉</span></h2>
+        <input aria-label="搜索食材" class="search" id="ingSearch" placeholder="🔍 搜索食材，如：香菜" type="search">
+        <div class="ing-grid" id="ingGrid"></div>
+        <div class="excluded-tags" id="excludedTags">已排除：无</div>
+      </div>
+
+      <button class="btn" id="decideBtn" type="button">🎲 帮我决定！</button>
+      <button class="btn ghost" id="resetBtn" type="button">↺ 重置筛选条件</button>
+    </div>
+
+    <!-- ============ 右侧：结果区 ============ -->
+    <div class="stage">
+      <div class="wheel-card">
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <div aria-label="菜品转盘" class="wheel" id="wheel"></div>
+        </div>
+        <div class="wheel-info">
+          <div aria-live="polite" class="status" id="status" role="status">转盘已就位，点击左侧「帮我决定」开始</div>
+          <div class="tip" id="poolTip">当前符合条件的菜品：<b>—</b> 道</div>
+        </div>
+      </div>
+
+      <div class="empty" id="empty">
+        <span class="e-emoji">🥲</span>
+        <div id="emptyTitle" style="font-weight:700; color:var(--ink); margin-bottom:6px">条件太苛刻，没菜可推荐啦</div>
+        <div id="emptyDesc">试着放宽筛选，或减少几种排除食材～</div>
+      </div>
+
+      <div class="result" id="result">
+        <div class="result-head">
+          <div class="result-emoji" id="rEmoji"></div>
+          <div>
+            <div class="result-title" id="rTitle"></div>
+            <div class="result-tags" id="rTags"></div>
+          </div>
+        </div>
+        <div class="result-body">
+          <div class="sec-title">用料（1 人份估算）</div>
+          <div class="ings" id="rIngs"></div>
+          <div class="sec-title">制作步骤</div>
+          <ol class="steps" id="rSteps"></ol>
+          <div class="sec-title">💡 小贴士</div>
+          <div class="cook-tip" id="rTip"></div>
+        </div>
+
+        <!-- ============ 菜品评论区 ============ -->
+        <div class="comments" id="comments">
+          <div class="comments-head">
+            <div class="comments-title">💬 大家做得怎么样 <span class="comments-count" id="commentsCount">0</span></div>
+            <div class="comments-sub" id="commentsSub">分享你的做菜成果，给其他干饭人一点参考 · 评论与成果图公开可见</div>
+          </div>
+          <div class="comment-compose" id="commentCompose">
+            <textarea id="commentInput" rows="3" maxlength="500" placeholder="说说你的成品、改良心得，或踩过的坑…"></textarea>
+            <div class="comment-compose-row">
+              <label class="comment-upload" for="commentImage" title="上传做菜成果图">📷 加张图</label>
+              <input id="commentImage" type="file" accept="image/*" hidden>
+              <span class="comment-img-name" id="commentImgName"></span>
+              <button class="btn small" id="commentSubmitBtn" type="button">发表评论</button>
+            </div>
+            <div class="field-error" id="commentError" role="alert"></div>
+          </div>
+          <div class="comment-login-tip" id="commentLoginTip">
+            🔒 登录后即可发表评论、分享做菜成果
+            <button class="link-btn" id="commentLoginBtn" type="button">去登录</button>
+          </div>
+          <div class="comment-list" id="commentList"></div>
+          <div class="comment-empty" id="commentEmpty">还没有评论，来当第一个分享的人吧～</div>
+          <div class="comment-loading" id="commentLoading">评论加载中…</div>
+        </div>
+
+        <div class="result-actions">
+          <button class="btn" id="againBtn" type="button">🎲 换一个</button>
+          <button class="btn warn" id="rejectBtn" type="button">🙅 不想吃</button>
+          <button class="btn ghost" id="acceptBtn" type="button">❤️ 就吃这个</button>
+        </div>
+      </div>
+
+      <div class="history" id="history"></div>
+
+      <div class="fav-panel" id="favPanel">
+        <h3>❤️ 我的收藏（口味偏好会用于加权推荐）</h3>
+        <div class="fav-list" id="favList"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    菜品数据为演示用途，预算与热量均为估算值；本网页为产品设计参考，具体实施请结合实际业务与合规要求确认。<br>
+    🍀 愿你每一餐都不将就
+  </footer>
+</div>
+<div aria-live="polite" class="toast" id="toast" role="status"></div>
+
+<!-- ============ 登录 / 注册弹窗 ============ -->
+<div class="modal-mask" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-card auth-card">
+    <button class="modal-close" id="closeAuthBtn" type="button" aria-label="关闭">✕</button>
+    <div class="modal-icon">🍚</div>
+    <h2 id="authTitle">登录干饭助手</h2>
+    <p class="modal-sub">登录后，收藏 / 黑名单 / 历史记录会同步到云端，换设备也不丢</p>
+
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab on" data-kind="otp" role="tab" type="button">📩 验证码登录</button>
+      <button class="auth-tab" data-kind="password" role="tab" type="button">🔒 密码登录</button>
+    </div>
+
+    <div class="id-tabs" id="idTabs" role="tablist">
+      <button class="id-tab on" data-mode="email" role="tab" type="button">📧 邮箱</button>
+      <button class="id-tab" data-mode="phone" role="tab" type="button">📱 手机</button>
+    </div>
+
+    <form id="authForm" class="auth-form" novalidate>
+      <label for="authAccount" id="authAccountLabel">邮箱地址</label>
+      <input id="authAccount" type="email" autocomplete="email" placeholder="you@example.com">
+
+      <div id="otpFields">
+        <div class="code-row">
+          <input id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="验证码" maxlength="8">
+          <button class="btn small" id="sendCodeBtn" type="button">获取验证码</button>
+        </div>
+        <label class="check-row" for="signupPwdToggle">
+          <input id="signupPwdToggle" type="checkbox"> 新用户同时设置密码（以后免验证码）
+        </label>
+        <div id="signupPwdWrap" class="hidden">
+          <input id="signupPwd" type="password" autocomplete="new-password" placeholder="设置密码（至少 6 位）">
+        </div>
+      </div>
+
+      <div id="passwordFields" class="hidden">
+        <label for="loginPwd">登录密码</label>
+        <input id="loginPwd" type="password" autocomplete="current-password" placeholder="输入密码">
+      </div>
+
+      <div class="field-error" id="authError" role="alert"></div>
+      <button class="btn auth-submit" id="authSubmitBtn" type="submit">登录 / 注册</button>
+    </form>
+    <div class="oauth-divider"><span>或</span></div>
+    <button class="wechat-btn" id="wechatLoginBtn" type="button">💬 使用微信登录</button>
+    <div class="modal-foot" id="authFoot">验证码登录即自动注册 · 数据按账号隔离存储</div>
+  </div>
+</div>
+
+<!-- ============ 个人资料弹窗 ============ -->
+<div class="modal-mask" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+  <div class="modal-card profile-card">
+    <button class="modal-close" id="closeProfileBtn" type="button" aria-label="关闭">✕</button>
+    <div class="avatar-preview" id="profileAvatarWrap">
+      <img id="profileAvatarImg" alt="用户头像" class="hidden">
+      <span id="profileAvatarFallback">🍚</span>
+    </div>
+    <h2 id="profileTitle">个人资料</h2>
+    <p class="modal-sub">昵称、头像和密码都保存在你的账号里</p>
+
+    <form id="profileForm" class="auth-form" novalidate>
+      <label for="profileName">用户名称</label>
+      <input id="profileName" type="text" maxlength="20" placeholder="给自己起个名字">
+      <div class="field-error" id="profileError" role="alert"></div>
+      <button class="btn auth-submit" id="saveProfileBtn" type="submit">保存昵称</button>
+    </form>
+
+    <div class="oauth-divider"><span>头像</span></div>
+    <div class="avatar-actions">
+      <input id="avatarInput" type="file" accept="image/*" hidden>
+      <button class="btn ghost small" id="pickAvatarBtn" type="button">📷 上传头像</button>
+      <button class="link-btn" id="removeAvatarBtn" type="button">移除头像</button>
+    </div>
+
+    <div class="oauth-divider"><span>密码</span></div>
+    <details class="pwd-box" id="phonePwdBox">
+      <summary>📱 手机号设置密码（短信验证码，无需邮箱）</summary>
+      <div class="pwd-body">
+        <input id="phonePwdPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="当前账号绑定的手机号">
+        <div class="code-row">
+          <input id="phonePwdCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="短信验证码" maxlength="8">
+          <button class="btn small" id="sendPhonePwdCodeBtn" type="button">获取验证码</button>
+        </div>
+        <input id="phonePwdNew" type="password" autocomplete="new-password" placeholder="新密码（至少 6 位）">
+        <button class="btn small" id="setPhonePwdBtn" type="button">设置密码</button>
+        <div class="pwd-hint">设置后退出登录，即可用「手机号 + 密码」直接登录，无需每次等短信；忘记密码也可用短信验证码重设。</div>
+      </div>
+    </details>
+    <details class="pwd-box">
+      <summary>设置 / 重置密码（邮箱验证码）</summary>
+      <div class="pwd-body">
+        <input id="pwdEmail" type="email" autocomplete="email" placeholder="账号邮箱">
+        <div class="code-row">
+          <input id="pwdCode" type="text" inputmode="numeric" placeholder="验证码" maxlength="8">
+          <button class="btn small" id="sendPwdCodeBtn" type="button">获取验证码</button>
+        </div>
+        <input id="pwdNew" type="password" autocomplete="new-password" placeholder="新密码（至少 6 位）">
+        <button class="btn small" id="setPwdBtn" type="button">设置 / 重置密码</button>
+      </div>
+    </details>
+    <details class="pwd-box">
+      <summary>修改密码（已知旧密码）</summary>
+      <div class="pwd-body">
+        <input id="oldPwd" type="password" autocomplete="current-password" placeholder="当前密码">
+        <input id="newPwd" type="password" autocomplete="new-password" placeholder="新密码（至少 6 位）">
+        <button class="btn small" id="changePwdBtn" type="button">修改密码</button>
+      </div>
+    </details>
+    <details class="pwd-box">
+      <summary>手机号账号升级为邮箱密码账号（自动迁移数据）</summary>
+      <div class="pwd-body">
+        <input id="upEmail" type="email" autocomplete="email" placeholder="新的、未注册的邮箱">
+        <div class="code-row">
+          <input id="upCode" type="text" inputmode="numeric" placeholder="验证码" maxlength="8">
+          <button class="btn small" id="sendUpCodeBtn" type="button">获取验证码</button>
+        </div>
+        <input id="upPwd" type="password" autocomplete="new-password" placeholder="设置密码（至少 6 位）">
+        <button class="btn small" id="upgradeBtn" type="button">注册并迁移当前数据</button>
+      </div>
+    </details>
+    <div class="field-error" id="pwdError" role="alert"></div>
+  </div>
+</div>
+
+<!-- 资源 URL 继承 sharecode，避免托管服务 403；SDK 本地优先，失败由 app.js 回退 CDN -->
+<script>
+(function(){
+  var m=location.search.match(/[?&]sharecode=([^&]+)/);
+  /* 缓存破坏版本号：每次部署新版本时递增，强制浏览器重新拉取静态资源 */
+  var v='14';
+  var q='?v='+v+(m?('&sharecode='+encodeURIComponent(decodeURIComponent(m[1]))):'');
+  document.write('<script src="cloud-sdk.js'+q+'"><\/script>');
+  document.write('<script charset="UTF-8" src="app.js'+q+'"><\/script>');
+})();
+</script>
+</body>
+</html>
