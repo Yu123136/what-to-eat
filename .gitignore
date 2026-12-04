@@ -1,0 +1,11 @@
+# WorkBuddy 工作区数据与发布配置
+.workbuddy/
+.wbapp_*.genie
+
+# 临时与测试产物
+tests/e2e/_*
+tests/e2e/results.json
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
