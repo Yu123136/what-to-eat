@@ -17,7 +17,9 @@
 <body>
 <div class="wrap">
   <div class="account-bar" id="accountBar">
-    <div class="account-brand">🍚 干饭助手 · 你的专属口味云同步</div>
+    <div class="account-brand">🍚 干饭助手 · 你的专属口味云同步
+      <a class="github-link" href="https://github.com/Yu123136/what-to-eat" target="_blank" rel="noopener noreferrer" title="查看项目源码与制作说明">GitHub 仓库 ↗</a>
+    </div>
     <div class="account-actions" id="accountActions">
       <span class="sync-badge" id="syncBadge" title="本地模式：数据仅保存在此浏览器">💾 本地模式</span>
       <button class="btn small" id="openAuthBtn" type="button">🔑 登录 / 注册</button>
@@ -278,7 +280,7 @@
 (function(){
   var m=location.search.match(/[?&]sharecode=([^&]+)/);
   /* 缓存破坏版本号：每次部署新版本时递增，强制浏览器重新拉取静态资源 */
-  var v='14';
+  var v='15';
   var q='?v='+v+(m?('&sharecode='+encodeURIComponent(decodeURIComponent(m[1]))):'');
   document.write('<script src="cloud-sdk.js'+q+'"><\/script>');
   document.write('<script charset="UTF-8" src="app.js'+q+'"><\/script>');

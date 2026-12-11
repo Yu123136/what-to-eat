@@ -427,7 +427,14 @@ details.advanced .adv-body{padding-top:14px}
   background:var(--paper);border:1px solid var(--line);border-radius:16px;
   padding:11px 18px;margin-bottom:20px;box-shadow:var(--shadow-sm);
 }
-.account-brand{font-size:13px;font-weight:700;color:var(--ink-soft)}
+.account-brand{font-size:13px;font-weight:700;color:var(--ink-soft);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.github-link{
+  display:inline-flex;align-items:center;gap:3px;white-space:nowrap;
+  font-size:12px;font-weight:700;color:var(--ink-soft);text-decoration:none;
+  background:#fff;border:1px solid var(--line);border-radius:9px;
+  padding:5px 11px;transition:all .18s;
+}
+.github-link:hover{color:var(--primary);border-color:var(--primary);background:var(--soft);transform:translateY(-1px)}
 .account-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sync-badge{
   font-size:11px;font-weight:700;color:var(--muted);background:var(--soft);
@@ -594,7 +601,9 @@ footer{
 <body>
 <div class="wrap">
   <div class="account-bar" id="accountBar">
-    <div class="account-brand">🍚 干饭助手 · 你的专属口味云同步</div>
+    <div class="account-brand">🍚 干饭助手 · 你的专属口味云同步
+      <a class="github-link" href="https://github.com/Yu123136/what-to-eat" target="_blank" rel="noopener noreferrer" title="查看项目源码与制作说明">GitHub 仓库 ↗</a>
+    </div>
     <div class="account-actions" id="accountActions">
       <span class="sync-badge" id="syncBadge" title="本地模式：数据仅保存在此浏览器">💾 本地模式</span>
       <button class="btn small" id="openAuthBtn" type="button">🔑 登录 / 注册</button>
